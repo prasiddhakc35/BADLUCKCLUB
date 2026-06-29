@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BADLUCKCLUB</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #050a05; --surface: #0c160c; --surface2: #111f11; --border: #1c3c1c;
+    --accent: #00ff41; --accent2: #39ff14; --accent3: #ff3333; --accent4: #ccff00;
+    --accent5: #06d6a0; --text: #c8ffc8; --muted: #4a8a4a; --radius: 12px;
+  }
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;600;700;900&display=swap');
+  body { background: var(--bg); color: var(--text); font-family: 'Share Tech Mono', monospace; min-height: 100vh; }
+  /* scanline overlay */
+  body::before { content:''; position:fixed; inset:0; background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,65,.015) 2px,rgba(0,255,65,.015) 4px); pointer-events:none; z-index:9998; }
+  h1,h2,.nav-logo,.stat-value,.goal-number,.xp-val { font-family:'Orbitron',monospace; }
+
+  /* ── PIN SCREEN ─────────────────────────────────────── */
+  #pinScreen {
+    position: fixed; inset: 0; background: var(--bg); z-index: 9999;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+  }
+  #pinScreen h1 { font-size: 22px; font-weight: 700; color: var(--text); }
+  #pinScreen p  { font-size: 13px; color: var(--muted); }
+  .pin-dots { display: flex; gap: 14px; margin: 8px 0; }
+  .pin-dot  { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); transition: background .15s; }
+  .pin-dot.filled { background: var(--accent); border-color: var(--accent); }
+  .pin-grid { display: grid; grid-template-columns: repeat(3,72px); gap: 10px; }
+  .pin-key  {
+    height: 56px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font-size: 20px; font-weight: 600;
+    cursor: pointer; transition: background .15s;
+  }
+  .pin-key:hover { background: var(--surface2); }
+  .pin-key.del  { font-size: 16px; color: var(--muted); }
+  #pinError { color: var(--accent3); font-size: 12px; min-height: 18px; }
+  #pinSetupMsg { color: var(--accent2); font-size: 12px; text-align: center; max-width: 220px; }
+
+  /* ── NAV ─────────────────────────────────────────────── */
+  .nav {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 0 20px; display: flex; align-items: center; gap: 4px;
+    position: sticky; top: 0; z-index: 100; overflow-x: auto; box-shadow: 0 2px 20px rgba(0,255,65,.15);
+  }
+  .nav-logo { font-size: 17px; font-weight: 700; color: var(--accent); padding: 16px 0; margin-right: 12px; white-space: nowrap; flex-shrink: 0; }
+  .nav-logo span { color: var(--text); }
+  .tab-btn { background: none; border: none; color: var(--muted); padding: 20px 13px 18px; cursor: pointer; font-size: 12px; font-weight: 500; border-bottom: 2px solid transparent; transition: all .2s; white-space: nowrap; flex-shrink: 0; }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-btn:hover:not(.active) { color: var(--text); }
+  .date-chip { margin-left: auto; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 6px 12px; font-size: 11px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+  .lock-btn { margin-left: 8px; background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); padding: 5px 10px; cursor: pointer; font-size: 12px; flex-shrink: 0; }
+  .lock-btn:hover { color: var(--text); border-color: var(--muted); }
+
+  /* ── CONTENT ─────────────────────────────────────────── */
+  .content { max-width: 1100px; margin: 0 auto; padding: 24px 18px; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── CARDS ───────────────────────────────────────────── */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; box-shadow: 0 0 12px rgba(0,255,65,.06); }
+  .card-title { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 16px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+
+  /* ── STATS ───────────────────────────────────────────── */
+  .stat { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 6px; }
+  .stat-value { font-size: 22px; font-weight: 700; text-shadow: 0 0 10px currentColor; }
+  .stat-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .green { color: var(--accent2); } .red { color: var(--accent3); } .yellow { color: var(--accent4); } .purple { color: var(--accent); }
+
+  /* ── PROGRESS ────────────────────────────────────────── */
+  .progress-wrap { margin: 8px 0; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .progress-track { background: var(--surface2); border-radius: 99px; height: 8px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; transition: width .6s ease; box-shadow: 0 0 8px currentColor; }
+
+  /* ── SCHEDULE ────────────────────────────────────────── */
+  .day-tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+  .day-tab { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 7px 14px; font-size: 12px; cursor: pointer; transition: all .2s; color: var(--muted); }
+  .day-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .day-tab.weekend { border-color: var(--accent2); color: var(--accent2); }
+  .day-tab.weekend.active { background: var(--accent2); color: #000; }
+  .timeline { position: relative; padding-left: 56px; }
+  .time-label { position: absolute; left: 0; width: 48px; text-align: right; font-size: 11px; color: var(--muted); padding-right: 8px; }
+  .time-row { position: relative; min-height: 48px; border-top: 1px solid var(--border); }
+  .time-row:last-child { border-bottom: 1px solid var(--border); }
+  .block { border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: 500; margin: 3px 0; cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: opacity .2s; }
+  .block:hover { opacity: .85; }
+  .block .block-label { flex: 1; }
+  .block .block-del { opacity: 0; font-size: 14px; color: rgba(255,255,255,.6); transition: opacity .2s; margin-left: 6px; background: none; border: none; cursor: pointer; }
+  .block:hover .block-del { opacity: 1; }
+  .block-work { background: #0a1f0a; color: #7dffaa; } .block-gym { background: #0a2a0a; color: #39ff14; }
+  .block-project { background: #142a04; color: #ccff00; } .block-trading { background: #1a1a00; color: #ffff44; }
+  .block-realestate { background: #1a0404; color: #ff6666; } .block-side { background: #002a1a; color: #00ffcc; }
+  .block-social { background: #100020; color: #cc88ff; } .block-sleep { background: #040a04; color: #224422; }
+  .block-free { background: var(--surface2); color: var(--muted); }
+  .add-block-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; background: var(--surface2); border-radius: 8px; padding: 12px; }
+  .add-block-form select, .add-block-form input { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 7px 10px; font-size: 12px; }
+
+  /* ── INCOME ──────────────────────────────────────────── */
+  .income-source { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .income-source:last-child { border-bottom: none; }
+  .income-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .income-name { flex: 1; font-size: 13px; }
+  .income-amount { font-size: 14px; font-weight: 600; color: var(--accent2); }
+  .income-edit { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 6px; border-radius: 4px; }
+  .goal-number { font-size: 40px; font-weight: 800; color: var(--accent2); }
+  .goal-total { font-size: 15px; color: var(--muted); margin-bottom: 12px; }
+
+  /* ── CASH FLOW ───────────────────────────────────────── */
+  .cf-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .cf-row:last-child { border-bottom: none; font-weight: 700; font-size: 15px; }
+
+  /* ── HEALTH LOG ──────────────────────────────────────── */
+  .log-row { display: grid; grid-template-columns: 95px 1fr 1fr 1fr 70px; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .log-row.header { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+  .badge-green { background: #002200; color: #39ff14; } .badge-red { background: #220000; color: #ff3333; } .badge-yellow { background: #1a1a00; color: #ccff00; }
+
+  /* ── WHOOP ───────────────────────────────────────────── */
+  .whoop-ring { display: flex; align-items: center; justify-content: center; }
+  .ring-wrap { position: relative; width: 110px; height: 110px; }
+  .ring-wrap svg { transform: rotate(-90deg); }
+  .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring-val { font-size: 22px; font-weight: 800; }
+  .ring-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .whoop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px,1fr)); gap: 10px; margin-bottom: 16px; }
+  .whoop-stat { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+  .whoop-stat-val { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .whoop-stat-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .upload-zone { border: 2px dashed var(--border); border-radius: 10px; padding: 28px; text-align: center; cursor: pointer; transition: border-color .2s; }
+  .upload-zone:hover { border-color: var(--accent); }
+  .upload-zone p { color: var(--muted); font-size: 13px; margin-top: 8px; }
+
+  /* ── NUTRITION ───────────────────────────────────────── */
+  .macro-bar { margin: 6px 0; }
+  .macro-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+  .food-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .food-row:last-child { border-bottom: none; }
+  .food-cal { margin-left: auto; font-weight: 600; color: var(--accent4); white-space: nowrap; }
+  .food-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; }
+
+  /* ── SCREEN TIME ─────────────────────────────────────── */
+  .st-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .st-row:last-child { border-bottom: none; }
+  .st-app { flex: 1; }
+  .st-hrs { font-weight: 600; color: var(--accent4); width: 52px; text-align: right; }
+  .st-bar { flex: 2; height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+  .st-fill { height: 100%; border-radius: 99px; }
+
+  /* ── BUTTONS ─────────────────────────────────────────── */
+  .btn { background: var(--accent); border: none; color: #fff; border-radius: 7px; padding: 8px 16px; font-size: 12px; font-weight: 600; cursor: pointer; transition: opacity .2s; }
+  .btn:hover { opacity: .85; }
+  .btn-sm { padding: 5px 12px; font-size: 11px; }
+  .btn-green { background: var(--accent2); color: #000; } .btn-red { background: var(--accent3); }
+  .btn-outline { background: none; border: 1px solid var(--border); color: var(--text); }
+
+  /* ── MODAL ───────────────────────────────────────────── */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; z-index: 999; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 24px; width: 360px; max-width: 95vw; }
+  .modal h3 { margin-bottom: 16px; font-size: 16px; }
+  .modal label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; margin-top: 12px; }
+  .modal input, .modal select { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 9px 12px; font-size: 13px; }
+  .modal-actions { display: flex; gap: 8px; margin-top: 20px; justify-content: flex-end; }
+  .hidden { display: none !important; }
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .section-header h2 { font-size: 18px; font-weight: 700; }
+
+
+  /* ── STUDY / XP ─────────────────────────────────────── */
+  .xp-card { background: var(--surface); border: 1px solid #00ff41; border-radius: var(--radius); padding: 24px; margin-bottom: 20px; box-shadow: 0 0 24px rgba(0,255,65,.12); position:relative; overflow:hidden; }
+  .xp-card::before { content:''; position:absolute; top:-1px;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#00ff41,transparent); }
+  .xp-label { font-size:11px; color:#00ff41; text-transform:uppercase; letter-spacing:2px; margin-bottom:6px; font-family:'Orbitron',monospace; }
+  .xp-title { font-size:20px; font-weight:700; color:#c8ffc8; margin-bottom:4px; font-family:'Orbitron',monospace; }
+  .xp-subtitle { font-size:12px; color:var(--muted); margin-bottom:20px; }
+  .xp-bar-wrap { background:#060a06; border:1px solid #1c3c1c; border-radius:4px; height:28px; position:relative; overflow:hidden; margin-bottom:8px; }
+  .xp-bar-fill { height:100%; border-radius:3px; position:relative; transition:width 1s ease; display:flex; align-items:center; justify-content:flex-end; padding-right:10px; }
+  .xp-bar-fill::after { content:''; position:absolute; top:0;left:0;right:0;bottom:0; background:repeating-linear-gradient(90deg,transparent,transparent 18px,rgba(0,0,0,.15) 18px,rgba(0,0,0,.15) 20px); }
+  .xp-bar-text { font-size:11px; font-weight:700; font-family:'Orbitron',monospace; position:relative; z-index:1; }
+  .xp-val { font-size:36px; font-weight:900; line-height:1; }
+  .xp-stats-row { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:20px; }
+  .xp-stat { background:#060a06; border:1px solid #1c3c1c; border-radius:8px; padding:12px; text-align:center; }
+  .xp-stat-val { font-size:20px; font-weight:700; font-family:'Orbitron',monospace; color:#00ff41; text-shadow:0 0 8px #00ff41; }
+  .xp-stat-lbl { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-top:3px; }
+  .xp-log { margin-top:16px; }
+  .xp-log-row { display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid #1c3c1c; font-size:12px; }
+  .xp-log-row:last-child { border-bottom:none; }
+  .xp-badge { display:inline-block; padding:2px 10px; border-radius:3px; font-size:11px; font-family:'Orbitron',monospace; font-weight:700; }
+  .level-badge { background:#001800; border:1px solid #00ff41; color:#00ff41; border-radius:6px; padding:4px 12px; font-family:'Orbitron',monospace; font-size:12px; font-weight:700; letter-spacing:1px; text-shadow:0 0 6px #00ff41; }
+  .achievement { background:#001200; border:1px solid #1c3c1c; border-radius:8px; padding:12px 16px; display:flex; align-items:center; gap:12px; margin-bottom:8px; }
+  .achievement.unlocked { border-color:#00ff41; box-shadow:0 0 8px rgba(0,255,65,.2); }
+  .achievement.locked { opacity:.4; }
+  .achievement-icon { font-size:22px; width:36px; text-align:center; }
+  .achievement-info { flex:1; }
+  .achievement-name { font-size:13px; font-weight:600; color:#c8ffc8; }
+  .achievement-desc { font-size:11px; color:var(--muted); margin-top:2px; }
+  .timer-btn { font-family:'Orbitron',monospace; font-size:13px; font-weight:700; letter-spacing:1px; padding:10px 22px; border-radius:6px; cursor:pointer; border:none; transition:all .2s; }
+  .timer-btn-start { background:#00ff41; color:#000; box-shadow:0 0 12px rgba(0,255,65,.4); }
+  .timer-btn-start:hover { box-shadow:0 0 20px rgba(0,255,65,.6); }
+  .timer-btn-stop { background:#ff3333; color:#fff; box-shadow:0 0 12px rgba(255,51,51,.4); }
+  .timer-display { font-family:'Orbitron',monospace; font-size:28px; font-weight:700; color:#00ff41; text-shadow:0 0 12px #00ff41; letter-spacing:4px; }
+
+  @media (max-width: 620px) {
+    .grid2,.grid3,.grid4 { grid-template-columns: 1fr; }
+    .log-row { grid-template-columns: 75px 1fr 1fr; }
+    .log-row .hm { display: none; }
+  }
+  ::-webkit-scrollbar { width: 5px; } ::-webkit-scrollbar-track { background: var(--bg); } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════ PIN SCREEN ══════════════ -->
+<div id="pinScreen">
+  <div style="text-align:center">
+    <div style="font-size:36px;margin-bottom:8px;filter:drop-shadow(0 0 8px #00ff41)">🔐</div>
+    <h1 id="pinTitle">BADLUCKCLUB</h1>
+    <p id="pinSubtitle">Enter your PIN to unlock</p>
+  </div>
+  <div class="pin-dots" id="pinDots">
+    <div class="pin-dot" id="d0"></div><div class="pin-dot" id="d1"></div>
+    <div class="pin-dot" id="d2"></div><div class="pin-dot" id="d3"></div>
+  </div>
+  <div id="pinError"></div>
+  <button onclick="resetPin()" style="background:none;border:none;color:#4a8a4a;font-size:12px;cursor:pointer;text-decoration:underline;margin-top:4px;font-family:'Share Tech Mono',monospace">Forgot PIN? Reset it</button>
+  <div id="pinSetupMsg" class="hidden">Choose a 4-digit PIN to protect your dashboard. You'll need it every time you open this page.</div>
+  <div class="pin-grid">
+    <button class="pin-key" onclick="pinKey('1')">1</button>
+    <button class="pin-key" onclick="pinKey('2')">2</button>
+    <button class="pin-key" onclick="pinKey('3')">3</button>
+    <button class="pin-key" onclick="pinKey('4')">4</button>
+    <button class="pin-key" onclick="pinKey('5')">5</button>
+    <button class="pin-key" onclick="pinKey('6')">6</button>
+    <button class="pin-key" onclick="pinKey('7')">7</button>
+    <button class="pin-key" onclick="pinKey('8')">8</button>
+    <button class="pin-key" onclick="pinKey('9')">9</button>
+    <button class="pin-key" onclick="pinKey('0')" style="grid-column:2">0</button>
+    <button class="pin-key del" onclick="pinDel()">⌫</button>
+  </div>
+</div>
+
+<!-- ══════════════ NAV ══════════════ -->
+<div class="nav">
+  <div class="nav-logo" style="font-family:monospace;letter-spacing:2px;text-shadow:0 0 10px #00ff41">BAD<span style="color:#ff3333">LUCK</span>CLUB</div>
+  <button class="tab-btn active" onclick="showTab('schedule',this)">📅 Schedule</button>
+  <button class="tab-btn" onclick="showTab('income',this)">💰 Income</button>
+  <button class="tab-btn" onclick="showTab('cashflow',this)">🏦 Cash Flow</button>
+  <button class="tab-btn" onclick="showTab('health',this)">💪 Health</button>
+  <button class="tab-btn" onclick="showTab('whoop',this)">⌚ WHOOP</button>
+  <button class="tab-btn" onclick="showTab('nutrition',this)">🥗 Nutrition</button>
+  <button class="tab-btn" onclick="showTab('screentime',this)">📱 Screen Time</button>
+  <button class="tab-btn" onclick="showTab('study',this)">🎮 Study XP</button>
+  <div class="date-chip" id="dateChip"></div>
+  <button class="lock-btn" onclick="lockDashboard()" title="Lock dashboard">🔒</button>
+</div>
+
+<div class="content">
+
+<!-- ══════════════ SCHEDULE ══════════════ -->
+<div class="tab-panel active" id="tab-schedule">
+  <div class="section-header"><h2>Weekly Schedule</h2><div style="font-size:12px;color:var(--muted)">Update work blocks every Wednesday</div></div>
+  <div class="card">
+    <div class="day-tabs" id="dayTabs"></div>
+    <div class="timeline" id="timeline"></div>
+    <div class="add-block-form">
+      <select id="blockType">
+        <option value="work">💼 Work</option><option value="gym">🏋️ Gym/Run</option>
+        <option value="project">🛠 Project</option><option value="trading">📈 Trading</option>
+        <option value="realestate">🏠 Real Estate Course</option><option value="side">💡 Side Income</option>
+        <option value="social">🎉 Social</option><option value="sleep">😴 Sleep</option><option value="free">☕ Free Time</option>
+      </select>
+      <input type="time" id="blockStart" value="09:00" style="width:110px">
+      <span style="color:var(--muted);font-size:12px">to</span>
+      <input type="time" id="blockEnd" value="10:00" style="width:110px">
+      <input type="text" id="blockLabel" placeholder="Label (optional)" style="flex:1;min-width:120px">
+      <button class="btn btn-sm" onclick="addBlock()">+ Add Block</button>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-top:8px;">Hover a block then click ✕ to delete. Auto-saves per day.</div>
+  </div>
+  <div class="card"><div class="card-title">Today's Time Allocation</div><div id="timeSummary" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px;"></div></div>
+</div>
+
+<!-- ══════════════ INCOME ══════════════ -->
+<div class="tab-panel" id="tab-income">
+  <div class="section-header"><h2>Income Dashboard</h2><button class="btn btn-sm btn-green" onclick="openAddIncome()">+ Add Source</button></div>
+  <div class="card">
+    <div class="card-title">Monthly Goal: $10,000</div>
+    <div class="goal-number" id="totalIncome">$0</div>
+    <div class="goal-total">/ $10,000 per month</div>
+    <div class="progress-wrap">
+      <div class="progress-label"><span id="goalPct">0%</span><span id="goalRemain">$10,000 remaining</span></div>
+      <div class="progress-track"><div class="progress-fill" id="goalBar" style="width:0%;background:var(--accent2)"></div></div>
+    </div>
+    <div style="margin-top:12px;font-size:13px;color:var(--muted)">Projected to hit $10k: <span id="goalTimeline" style="color:var(--accent4);font-weight:600">—</span></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><div class="card-title">Income Sources</div><div id="incomeList"></div></div>
+    <div class="card"><div class="card-title">Breakdown</div><div id="incomeChart"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Month-over-Month Growth</div>
+    <div id="growthLog"></div>
+    <button class="btn btn-sm btn-outline" style="margin-top:12px" onclick="logThisMonth()">📌 Log This Month's Total</button>
+  </div>
+</div>
+
+<!-- ══════════════ CASH FLOW ══════════════ -->
+<div class="tab-panel" id="tab-cashflow">
+  <div class="section-header"><h2>Cash Flow</h2><button class="btn btn-sm btn-outline" onclick="openCashEdit()">✏️ Edit Balance</button></div>
+  <div class="grid3">
+    <div class="stat"><div class="stat-label">Bank Balance</div><div class="stat-value green" id="cfBalance">$0</div><div class="stat-sub">Current</div></div>
+    <div class="stat"><div class="stat-label">Monthly Income</div><div class="stat-value green" id="cfIncome">$0</div><div class="stat-sub">All sources</div></div>
+    <div class="stat"><div class="stat-label">Monthly Expenses</div><div class="stat-value red" id="cfExpenses">$0</div><div class="stat-sub">Fixed + variable</div></div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card">
+      <div class="card-title">Monthly Net</div>
+      <div class="stat-value" id="cfNet" style="font-size:32px">$0</div>
+      <div class="progress-wrap" style="margin-top:16px">
+        <div class="progress-label"><span>Savings rate</span><span id="savingsRate">0%</span></div>
+        <div class="progress-track"><div class="progress-fill" id="savingsBar" style="width:0%;background:var(--accent2)"></div></div>
+      </div>
+    </div>
+    <div class="card"><div class="card-title">Time to $10k/mo Goal</div><div id="timeToGoal" style="font-size:14px;line-height:1.8;color:var(--muted)">Enter income sources and expenses to see projections.</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Expense Breakdown</div>
+    <div id="expenseList"></div>
+    <button class="btn btn-sm btn-outline" style="margin-top:12px" onclick="openAddExpense()">+ Add Expense</button>
+  </div>
+</div>
+
+<!-- ══════════════ HEALTH ══════════════ -->
+<div class="tab-panel" id="tab-health">
+  <div class="section-header"><h2>Sleep & Fitness</h2><button class="btn btn-sm btn-green" onclick="openLogHealth()">+ Log Today</button></div>
+  <div class="grid3">
+    <div class="stat"><div class="stat-label">Avg Sleep (7-day)</div><div class="stat-value" id="avgSleep">—</div><div class="stat-sub">Target: 7–8 hrs</div></div>
+    <div class="stat"><div class="stat-label">Workout Streak</div><div class="stat-value yellow" id="workoutStreak">0 🔥</div><div class="stat-sub">Days in a row</div></div>
+    <div class="stat"><div class="stat-label">Miles Run (30d)</div><div class="stat-value purple" id="milesRun">0</div><div class="stat-sub">Target: 2mi/session</div></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="card-title">Health Log</div>
+    <div class="log-row header"><div>Date</div><div>Sleep</div><div>Bed Time</div><div class="hm">Workout</div><div>Miles</div></div>
+    <div id="healthLog"></div>
+    <div id="healthEmpty" style="text-align:center;padding:24px;color:var(--muted);font-size:13px">No entries yet — log your first day!</div>
+  </div>
+</div>
+
+<!-- ══════════════ WHOOP ══════════════ -->
+<div class="tab-panel" id="tab-whoop">
+  <div class="section-header"><h2>WHOOP Data</h2><button class="btn btn-sm btn-outline" onclick="document.getElementById('whoopFile').click()">📂 Import CSV</button></div>
+  <input type="file" id="whoopFile" accept=".csv" class="hidden" onchange="importWhoopCSV(event)">
+
+  <!-- Latest snapshot -->
+  <div class="card" id="whoopLatest">
+    <div class="card-title">Latest Entry</div>
+    <div id="whoopLatestData">
+      <div class="upload-zone" onclick="document.getElementById('whoopFile').click()">
+        <div style="font-size:32px">⌚</div>
+        <p>Import your WHOOP CSV export to see recovery, strain, HRV & sleep data here.</p>
+        <p style="margin-top:8px;font-size:11px;color:var(--border)">WHOOP app → Profile → Export Data → Upload the physiological_cycles CSV</p>
+        <button class="btn btn-sm" style="margin-top:12px">Choose File</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats grid -->
+  <div class="whoop-grid" id="whoopStats" style="display:none"></div>
+
+  <!-- History table -->
+  <div class="card" id="whoopHistoryCard" style="display:none">
+    <div class="card-title">History (last 14 days)</div>
+    <div id="whoopHistory"></div>
+  </div>
+</div>
+
+<!-- ══════════════ NUTRITION ══════════════ -->
+<div class="tab-panel" id="tab-nutrition">
+  <div class="section-header">
+    <h2>Nutrition Tracker</h2>
+    <div style="display:flex;gap:8px">
+      <input type="date" id="nutDate" style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:6px 10px;font-size:12px">
+      <button class="btn btn-sm btn-green" onclick="openAddFood()">+ Log Food</button>
+    </div>
+  </div>
+
+  <!-- Daily summary -->
+  <div class="grid4" id="nutStats">
+    <div class="stat"><div class="stat-label">Calories</div><div class="stat-value yellow" id="nutCals">0</div><div class="stat-sub" id="nutCalsGoal">/ 2,500 goal</div></div>
+    <div class="stat"><div class="stat-label">Protein</div><div class="stat-value green" id="nutProt">0g</div><div class="stat-sub">Target: 180g</div></div>
+    <div class="stat"><div class="stat-label">Carbs</div><div class="stat-value purple" id="nutCarbs">0g</div><div class="stat-sub">Target: 250g</div></div>
+    <div class="stat"><div class="stat-label">Fat</div><div class="stat-value" style="color:var(--accent4)" id="nutFat">0g</div><div class="stat-sub">Target: 80g</div></div>
+  </div>
+
+  <div class="grid2" style="margin-top:16px">
+    <div class="card">
+      <div class="card-title">Macro Progress</div>
+      <div class="macro-bar">
+        <div class="macro-label"><span style="color:var(--accent4)">Calories</span><span id="mb-cals">0 / 2500 kcal</span></div>
+        <div class="progress-track"><div class="progress-fill" id="pb-cals" style="width:0%;background:var(--accent4)"></div></div>
+      </div>
+      <div class="macro-bar" style="margin-top:10px">
+        <div class="macro-label"><span style="color:var(--accent2)">Protein</span><span id="mb-prot">0 / 180g</span></div>
+        <div class="progress-track"><div class="progress-fill" id="pb-prot" style="width:0%;background:var(--accent2)"></div></div>
+      </div>
+      <div class="macro-bar" style="margin-top:10px">
+        <div class="macro-label"><span style="color:var(--accent)">Carbs</span><span id="mb-carbs">0 / 250g</span></div>
+        <div class="progress-track"><div class="progress-fill" id="pb-carbs" style="width:0%;background:var(--accent)"></div></div>
+      </div>
+      <div class="macro-bar" style="margin-top:10px">
+        <div class="macro-label"><span style="color:var(--accent4)">Fat</span><span id="mb-fat">0 / 80g</span></div>
+        <div class="progress-track"><div class="progress-fill" id="pb-fat" style="width:0%;background:var(--accent4)"></div></div>
+      </div>
+      <div style="margin-top:16px;font-size:12px;color:var(--muted)">
+        Edit goals: Cal <input type="number" id="goalCal" value="2500" style="width:64px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);padding:3px 6px;font-size:12px" onchange="saveNutGoals()">
+        · Pro <input type="number" id="goalPro" value="180" style="width:52px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);padding:3px 6px;font-size:12px" onchange="saveNutGoals()">g
+        · Carb <input type="number" id="goalCarb" value="250" style="width:52px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);padding:3px 6px;font-size:12px" onchange="saveNutGoals()">g
+        · Fat <input type="number" id="goalFat" value="80" style="width:52px;background:var(--surface2);border:1px solid var(--border);border-radius:5px;color:var(--text);padding:3px 6px;font-size:12px" onchange="saveNutGoals()">g
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Food Log — <span id="nutDateLabel"></span></div>
+      <div id="foodList"></div>
+      <div id="foodEmpty" style="color:var(--muted);font-size:13px;padding:12px 0">Nothing logged yet today.</div>
+    </div>
+  </div>
+
+  <!-- 7-day calorie chart -->
+  <div class="card">
+    <div class="card-title">7-Day Calorie History</div>
+    <div id="calChart" style="display:flex;align-items:flex-end;gap:8px;height:100px;"></div>
+  </div>
+</div>
+
+<!-- ══════════════ SCREEN TIME ══════════════ -->
+<div class="tab-panel" id="tab-screentime">
+  <div class="section-header">
+    <h2>Screen Time</h2>
+    <div style="display:flex;gap:8px">
+      <input type="date" id="stDate" style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:6px 10px;font-size:12px">
+      <button class="btn btn-sm btn-outline" onclick="openLogST()">+ Log Day</button>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <div class="stat"><div class="stat-label">Today Total</div><div class="stat-value yellow" id="stTotal">—</div><div class="stat-sub">All apps</div></div>
+    <div class="stat"><div class="stat-label">7-Day Avg</div><div class="stat-value" id="stAvg">—</div><div class="stat-sub">Daily screen time</div></div>
+    <div class="stat"><div class="stat-label">Productive %</div><div class="stat-value green" id="stProd">—</div><div class="stat-sub">Work / learning apps</div></div>
+  </div>
+
+  <div class="grid2" style="margin-top:16px">
+    <div class="card">
+      <div class="card-title">Today's Breakdown — <span id="stDateLabel"></span></div>
+      <div id="stBreakdown"><div style="color:var(--muted);font-size:13px;padding:12px 0">No data logged for this day.</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">7-Day Trend</div>
+      <div id="stChart" style="display:flex;align-items:flex-end;gap:8px;height:100px;margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">History</div>
+    <div id="stHistory"></div>
+    <div id="stEmpty" style="color:var(--muted);font-size:13px;padding:12px 0">No screen time entries yet.</div>
+  </div>
+</div>
+
+
+<!-- ══════════════ STUDY XP ══════════════ -->
+<div class="tab-panel" id="tab-study">
+  <div class="section-header">
+    <h2 style="font-family:'Orbitron',monospace;color:#00ff41;text-shadow:0 0 10px #00ff41">SKILL TREE</h2>
+    <div style="font-size:11px;color:var(--muted);font-family:'Orbitron',monospace;letter-spacing:1px">LOG YOUR GRIND</div>
+  </div>
+
+  <!-- ── REAL ESTATE ── -->
+  <div class="xp-card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div>
+        <div class="xp-label">📋 Course Progress</div>
+        <div class="xp-title">TEXAS REAL ESTATE</div>
+        <div class="xp-subtitle">180-Hour Licensing Course</div>
+      </div>
+      <div style="text-align:right">
+        <div class="level-badge" id="re-level">LVL 1</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px" id="re-rank">NOVICE</div>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:12px">
+      <div class="xp-val green" id="re-hours">0</div>
+      <div style="font-size:14px;color:var(--muted)">/ 180 hrs</div>
+      <div style="margin-left:auto;font-size:13px;color:#00ff41;font-family:'Orbitron',monospace" id="re-pct">0%</div>
+    </div>
+
+    <div class="xp-bar-wrap">
+      <div class="xp-bar-fill" id="re-bar" style="width:0%;background:linear-gradient(90deg,#003300,#00ff41)">
+        <span class="xp-bar-text" id="re-bar-txt" style="color:#000"></span>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:4px;font-family:'Orbitron',monospace">
+      <span>0h</span><span>45h</span><span>90h</span><span>135h</span><span>180h ✓</span>
+    </div>
+
+    <div class="xp-stats-row" style="margin-top:16px">
+      <div class="xp-stat"><div class="xp-stat-val" id="re-remaining">180h</div><div class="xp-stat-lbl">Remaining</div></div>
+      <div class="xp-stat"><div class="xp-stat-val" id="re-streak">0🔥</div><div class="xp-stat-lbl">Day Streak</div></div>
+      <div class="xp-stat"><div class="xp-stat-val" id="re-sessions">0</div><div class="xp-stat-lbl">Sessions</div></div>
+    </div>
+
+    <!-- Timer -->
+    <div style="background:#060a06;border:1px solid #1c3c1c;border-radius:8px;padding:16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+      <div>
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Live Timer</div>
+        <div class="timer-display" id="re-timer">00:00:00</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="timer-btn timer-btn-start" id="re-timer-btn" onclick="toggleTimer('re')">▶ START</button>
+        <button class="btn btn-sm btn-outline" onclick="openLogStudy('re')">+ Manual Log</button>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="xp-log" id="re-log"></div>
+  </div>
+
+  <!-- ── TRADING ── -->
+  <div class="xp-card" style="border-color:#ccff00;box-shadow:0 0 24px rgba(204,255,0,.1)">
+    <div style="content:''; position:absolute; top:-1px;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#ccff00,transparent);"></div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div>
+        <div class="xp-label" style="color:#ccff00">📈 Skill Progress</div>
+        <div class="xp-title" style="color:#e8ffc8">TRADING MASTERY</div>
+        <div class="xp-subtitle">Stocks · Options · Crypto · Technicals</div>
+      </div>
+      <div style="text-align:right">
+        <div class="level-badge" id="tr-level" style="border-color:#ccff00;color:#ccff00;text-shadow:0 0 6px #ccff00">LVL 1</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px" id="tr-rank">BEGINNER</div>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:12px">
+      <div class="xp-val" style="color:#ccff00;text-shadow:0 0 10px #ccff00" id="tr-hours">0</div>
+      <div style="font-size:14px;color:var(--muted)">hrs studied</div>
+      <div style="margin-left:auto;font-size:11px;color:var(--muted)">Next level: <span id="tr-next-lbl" style="color:#ccff00">50h</span></div>
+    </div>
+
+    <div class="xp-bar-wrap" style="border-color:#2a2a00">
+      <div class="xp-bar-fill" id="tr-bar" style="width:0%;background:linear-gradient(90deg,#1a1a00,#ccff00)">
+        <span class="xp-bar-text" id="tr-bar-txt" style="color:#000"></span>
+      </div>
+    </div>
+
+    <!-- Trading levels legend -->
+    <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-top:4px;font-family:'Orbitron',monospace">
+      <span>0</span><span style="color:#ccff0066">50h LV2</span><span style="color:#ccff0066">150h LV3</span><span style="color:#ccff0066">300h LV4</span><span style="color:#ccff0066">500h LV5</span>
+    </div>
+
+    <div class="xp-stats-row" style="margin-top:16px">
+      <div class="xp-stat"><div class="xp-stat-val" style="color:#ccff00" id="tr-total">0h</div><div class="xp-stat-lbl">Total Hours</div></div>
+      <div class="xp-stat"><div class="xp-stat-val" style="color:#ccff00" id="tr-streak">0🔥</div><div class="xp-stat-lbl">Day Streak</div></div>
+      <div class="xp-stat"><div class="xp-stat-val" style="color:#ccff00" id="tr-sessions">0</div><div class="xp-stat-lbl">Sessions</div></div>
+    </div>
+
+    <!-- Timer -->
+    <div style="background:#060a06;border:1px solid #2a2a00;border-radius:8px;padding:16px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+      <div>
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Live Timer</div>
+        <div class="timer-display" id="tr-timer" style="color:#ccff00;text-shadow:0 0 12px #ccff00">00:00:00</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button class="timer-btn" id="tr-timer-btn" onclick="toggleTimer('tr')" style="background:#ccff00;color:#000;box-shadow:0 0 12px rgba(204,255,0,.4)">▶ START</button>
+        <button class="btn btn-sm btn-outline" onclick="openLogStudy('tr')">+ Manual Log</button>
+      </div>
+    </div>
+
+    <div class="xp-log" id="tr-log"></div>
+  </div>
+
+  <!-- ── ACHIEVEMENTS ── -->
+  <div class="card" style="border-color:#1c3c1c">
+    <div class="card-title" style="font-family:'Orbitron',monospace;color:#00ff41">ACHIEVEMENTS</div>
+    <div id="achievementsList"></div>
+  </div>
+</div>
+
+</div><!-- /content -->
+
+<!-- ══════════════ MODALS ══════════════ -->
+<!-- Add Income -->
+<div class="modal-overlay hidden" id="addIncomeModal">
+  <div class="modal"><h3>Add Income Source</h3>
+    <label>Source Name</label><input type="text" id="incomeName" placeholder="e.g. Job, Trading, Freelance">
+    <label>Monthly Amount ($)</label><input type="number" id="incomeAmt" placeholder="0" min="0">
+    <label>Category</label>
+    <select id="incomeCat"><option value="job">💼 Job / W2</option><option value="trading">📈 Trading</option><option value="realestate">🏠 Real Estate</option><option value="side">💡 Side Project</option><option value="freelance">🖥 Freelance</option><option value="other">✨ Other</option></select>
+    <div class="modal-actions"><button class="btn btn-outline" onclick="closeModal('addIncomeModal')">Cancel</button><button class="btn btn-green" onclick="saveIncome()">Save</button></div>
+  </div>
+</div>
+<!-- Edit Income -->
+<div class="modal-overlay hidden" id="editIncomeModal">
+  <div class="modal"><h3>Edit Income Source</h3>
+    <input type="hidden" id="editIncomeIdx">
+    <label>Source Name</label><input type="text" id="editIncomeName">
+    <label>Monthly Amount ($)</label><input type="number" id="editIncomeAmt" min="0">
+    <div class="modal-actions"><button class="btn btn-red" onclick="deleteIncome()">Delete</button><button class="btn btn-outline" onclick="closeModal('editIncomeModal')">Cancel</button><button class="btn" onclick="updateIncome()">Save</button></div>
+  </div>
+</div>
+<!-- Cash Edit -->
+<div class="modal-overlay hidden" id="cashEditModal">
+  <div class="modal"><h3>Update Cash Flow</h3>
+    <label>Current Bank Balance ($)</label><input type="number" id="cfBalanceInput" placeholder="0" min="0">
+    <div class="modal-actions"><button class="btn btn-outline" onclick="closeModal('cashEditModal')">Cancel</button><button class="btn" onclick="saveCashFlow()">Save</button></div>
+  </div>
+</div>
+<!-- Add Expense -->
+<div class="modal-overlay hidden" id="addExpenseModal">
+  <div class="modal"><h3>Add Expense</h3>
+    <label>Name</label><input type="text" id="expenseName" placeholder="e.g. Rent">
+    <label>Monthly Amount ($)</label><input type="number" id="expenseAmt" placeholder="0" min="0">
+    <div class="modal-actions"><button class="btn btn-outline" onclick="closeModal('addExpenseModal')">Cancel</button><button class="btn btn-red" onclick="saveExpense()">Add</button></div>
+  </div>
+</div>
+<!-- Log Health -->
+<div class="modal-overlay hidden" id="logHealthModal">
+  <div class="modal"><h3>Log Health Entry</h3>
+    <label>Date</label><input type="date" id="hDate">
+    <label>Bed Time</label><input type="time" id="hBed" value="23:30">
+    <label>Wake Time</label><input type="time" id="hWake" value="07:00">
+    <label>Worked Out?</label>
+    <select id="hWorkout"><option value="yes">✅ Yes — gym + run</option><option value="gym">🏋️ Gym only</option><option value="run">🏃 Run only</option><option value="no">❌ Rest day</option></select>
+    <label>Miles Run</label><input type="number" id="hMiles" placeholder="0" min="0" step="0.1" value="2">
+    <div class="modal-actions"><button class="btn btn-outline" onclick="closeModal('logHealthModal')">Cancel</button><button class="btn btn-green" onclick="saveHealth()">Log</button></div>
+  </div>
+</div>
+<!-- Add Food -->
+<div class="modal-overlay hidden" id="addFoodModal">
+  <div class="modal"><h3>Log Food</h3>
+    <label>Food / Meal Name</label><input type="text" id="foodName" placeholder="e.g. Chicken & Rice">
+    <label>Calories (kcal)</label><input type="number" id="foodCal" placeholder="0" min="0">
+    <label>Protein (g)</label><input type="number" id="foodProt" placeholder="0" min="0" step="0.1">
+    <label>Carbs (g)</label><input type="number" id="foodCarb" placeholder="0" min="0" step="0.1">
+    <label>Fat (g)</label><input type="number" id="foodFat" placeholder="0" min="0" step="0.1">
+    <div class="modal-actions"><button class="btn btn-outline" onclick="closeModal('addFoodModal')">Cancel</button><button class="btn btn-green" onclick="saveFood()">Log</button></div>
+  </div>
+</div>
+<!-- Log Screen Time -->
+<div class="modal-overlay hidden" id="logSTModal">
+  <div class="modal"><h3>Log Screen Time</h3>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:4px">Check your phone's Screen Time / Digital Wellbeing settings</p>
+    <label>Social Media (hrs)</label><input type="number" id="stSocial" placeholder="0" min="0" step="0.5">
+    <label>Work / Productive (hrs)</label><input type="number" id="stWork" placeholder="0" min="0" step="0.5">
+    <label>Entertainment (hrs)</label><input type="number" id="stEntertain" placeholder="0" min="0" step="0.5">
+    <label>Other (hrs)</label><input type="number" id="stOther" placeholder="0" min="0" step="0.5">
+    <div class="modal-actions"><button class="btn btn-outline" onclick="closeModal('logSTModal')">Cancel</button><button class="btn btn-green" onclick="saveScreenTime()">Log</button></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// STORAGE
+// ═══════════════════════════════════════════════════════
+function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
+function save(k,v){localStorage.setItem(k,JSON.stringify(v));}
+
+// ═══════════════════════════════════════════════════════
+// PIN
+// ═══════════════════════════════════════════════════════
+let pinBuffer = '';
+let pinMode = 'unlock'; // 'setup' | 'confirm' | 'unlock'
+let pinFirst = '';
+
+function initPin() {
+  const stored = localStorage.getItem('bob_pin');
+  const ps = document.getElementById('pinScreen');
+  if (!stored) {
+    pinMode = 'setup';
+    document.getElementById('pinTitle').textContent = 'Create Your PIN';
+    document.getElementById('pinSubtitle').textContent = 'Choose a 4-digit PIN';
+    document.getElementById('pinSetupMsg').classList.remove('hidden');
+  } else {
+    pinMode = 'unlock';
+    document.getElementById('pinTitle').textContent = "BADLUCKCLUB";
+    document.getElementById('pinSubtitle').textContent = 'Enter your PIN to unlock';
+  }
+}
+
+function pinKey(d) {
+  if (pinBuffer.length >= 4) return;
+  pinBuffer += d;
+  updateDots();
+  if (pinBuffer.length === 4) setTimeout(checkPin, 150);
+}
+
+function pinDel() {
+  pinBuffer = pinBuffer.slice(0, -1);
+  updateDots();
+}
+
+function updateDots() {
+  for (let i = 0; i < 4; i++) {
+    document.getElementById('d' + i).classList.toggle('filled', i < pinBuffer.length);
+  }
+}
+
+function checkPin() {
+  if (pinMode === 'setup') {
+    pinFirst = pinBuffer;
+    pinBuffer = '';
+    updateDots();
+    pinMode = 'confirm';
+    document.getElementById('pinSubtitle').textContent = 'Confirm your PIN';
+    document.getElementById('pinError').textContent = '';
+  } else if (pinMode === 'confirm') {
+    if (pinBuffer === pinFirst) {
+      localStorage.setItem('bob_pin', pinBuffer);
+      unlockDashboard();
+    } else {
+      document.getElementById('pinError').textContent = "PINs don't match — try again";
+      pinBuffer = ''; pinFirst = ''; pinMode = 'setup';
+      updateDots();
+      document.getElementById('pinSubtitle').textContent = 'Choose a 4-digit PIN';
+    }
+  } else {
+    if (pinBuffer === localStorage.getItem('bob_pin')) {
+      unlockDashboard();
+    } else {
+      document.getElementById('pinError').textContent = 'Incorrect PIN';
+      pinBuffer = ''; updateDots();
+      setTimeout(() => document.getElementById('pinError').textContent = '', 2000);
+    }
+  }
+}
+
+function unlockDashboard() {
+  document.getElementById('pinScreen').style.display = 'none';
+  initAll();
+  resetIdleTimer();
+}
+
+function lockDashboard() {
+  pinBuffer = ''; pinMode = 'unlock';
+  updateDots();
+  document.getElementById('pinTitle').textContent = "BADLUCKCLUB";
+  document.getElementById('pinSubtitle').textContent = 'Enter your PIN to unlock';
+  document.getElementById('pinError').textContent = '';
+  document.getElementById('pinScreen').style.display = 'flex';
+}
+
+// ═══════════════════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════════════════
+function showTab(t, btn) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + t).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (t === 'nutrition') renderNutrition();
+  if (t === 'screentime') renderScreenTime();
+  if (t === 'study') renderStudy();
+}
+
+// ═══════════════════════════════════════════════════════
+// DATE
+// ═══════════════════════════════════════════════════════
+const TODAY = new Date().toISOString().split('T')[0];
+function initDate() {
+  document.getElementById('dateChip').textContent = new Date().toLocaleDateString('en-US', {weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  document.getElementById('nutDate').value = TODAY;
+  document.getElementById('stDate').value = TODAY;
+  document.getElementById('nutDateLabel').textContent = TODAY;
+  document.getElementById('stDateLabel').textContent = TODAY;
+  document.getElementById('nutDate').addEventListener('change', e => { document.getElementById('nutDateLabel').textContent = e.target.value; renderNutrition(); });
+  document.getElementById('stDate').addEventListener('change', e => { document.getElementById('stDateLabel').textContent = e.target.value; renderScreenTime(); });
+}
+
+// ═══════════════════════════════════════════════════════
+// SCHEDULE (same as before)
+// ═══════════════════════════════════════════════════════
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const HOURS = []; for(let h=5;h<=25;h++) HOURS.push(h);
+const TYPE_META = {
+  work:{label:'💼 Work',cls:'block-work'},gym:{label:'🏋️ Gym / Run',cls:'block-gym'},
+  project:{label:'🛠 Project',cls:'block-project'},trading:{label:'📈 Trading',cls:'block-trading'},
+  realestate:{label:'🏠 Real Estate Course',cls:'block-realestate'},side:{label:'💡 Side Income',cls:'block-side'},
+  social:{label:'🎉 Social',cls:'block-social'},sleep:{label:'😴 Sleep',cls:'block-sleep'},free:{label:'☕ Free Time',cls:'block-free'}
+};
+const COLORS = {work:'#a8c4ff',gym:'#7dffa8',project:'#c9a8ff',trading:'#ffd188',realestate:'#ffaaaa',side:'#88ffee',social:'#ffaacc',sleep:'#7788cc',free:'#666'};
+let activeDay = DAYS[new Date().getDay()===0?6:new Date().getDay()-1];
+let schedule = load('bob_schedule', {});
+
+function fmt12(t){let[h,m]=typeof t==='string'?t.split(':').map(Number):[t,0];if(h>=24)h-=24;return`${h%12||12}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`;}
+function timeToMin(t){const[h,m]=t.split(':').map(Number);return h*60+m;}
+
+function initDayTabs(){const el=document.getElementById('dayTabs');el.innerHTML='';DAYS.forEach(d=>{const btn=document.createElement('div');btn.className='day-tab'+(d===activeDay?' active':'')+(['Saturday','Sunday'].includes(d)?' weekend':'');btn.textContent=d;btn.onclick=()=>{activeDay=d;initDayTabs();renderTimeline();};el.appendChild(btn);});}
+
+function renderTimeline(){const el=document.getElementById('timeline');const blocks=(schedule[activeDay]||[]).slice().sort((a,b)=>timeToMin(a.start)-timeToMin(b.start));el.innerHTML='';HOURS.forEach(hr=>{const row=document.createElement('div');row.className='time-row';const timeStr=`${String(hr>=24?hr-24:hr).padStart(2,'0')}:00`;const lbl=document.createElement('div');lbl.className='time-label';lbl.textContent=fmt12(timeStr);lbl.style.cssText='top:0;position:absolute';row.appendChild(lbl);blocks.forEach((b,idx)=>{const bS=timeToMin(b.start),bE=timeToMin(b.end)||timeToMin(b.start)+60,rS=(hr>=24?hr-24:hr)*60,rE=rS+60;if(bS>=rS&&bS<rE){const blk=document.createElement('div');blk.className=`block ${TYPE_META[b.type]?.cls||'block-free'}`;const dur=bE-bS;const dt=dur>=60?`${Math.floor(dur/60)}h${dur%60?` ${dur%60}m`:''}`:`${dur}m`;blk.innerHTML=`<span class="block-label">${TYPE_META[b.type]?.label||b.type}${b.label?' — '+b.label:''} <span style="opacity:.6;font-size:11px">${fmt12(b.start)}–${fmt12(b.end)} (${dt})</span></span><button class="block-del" onclick="deleteBlock(${idx})">✕</button>`;row.appendChild(blk);}});el.appendChild(row);});renderTimeSummary();}
+
+function addBlock(){const type=document.getElementById('blockType').value,start=document.getElementById('blockStart').value,end=document.getElementById('blockEnd').value,label=document.getElementById('blockLabel').value.trim();if(!start||!end||timeToMin(end)<=timeToMin(start)){alert('Set a valid start and end time.');return;}if(!schedule[activeDay])schedule[activeDay]=[];schedule[activeDay].push({type,start,end,label});save('bob_schedule',schedule);renderTimeline();document.getElementById('blockLabel').value='';}
+
+function deleteBlock(idx){schedule[activeDay].splice(idx,1);save('bob_schedule',schedule);renderTimeline();}
+
+function renderTimeSummary(){const el=document.getElementById('timeSummary'),blocks=schedule[activeDay]||[],totals={};blocks.forEach(b=>{const dur=timeToMin(b.end)-timeToMin(b.start);totals[b.type]=(totals[b.type]||0)+dur;});el.innerHTML='';if(!Object.keys(totals).length){el.innerHTML='<div style="color:var(--muted);font-size:12px">No blocks for this day yet.</div>';return;}Object.entries(totals).forEach(([type,mins])=>{const hrs=Math.floor(mins/60),m=mins%60,box=document.createElement('div');box.style.cssText='background:var(--surface2);border-radius:8px;padding:10px 14px;border:1px solid var(--border)';box.innerHTML=`<div style="font-size:11px;color:${COLORS[type]||'#888'};margin-bottom:4px">${TYPE_META[type]?.label||type}</div><div style="font-size:18px;font-weight:700">${hrs}h ${m}m</div>`;el.appendChild(box);});}
+
+// ═══════════════════════════════════════════════════════
+// INCOME
+// ═══════════════════════════════════════════════════════
+const CAT_COLORS=['#6c63ff','#00d4aa','#ff6b6b','#ffd166','#06d6a0','#ef476f','#118ab2'];
+let incomeData=load('bob_income',[]),expenseData=load('bob_expenses',[]),cashBalance=load('bob_cash',0),growthLog=load('bob_growth',[]);
+
+function renderIncome(){
+  const total=incomeData.reduce((s,i)=>s+Number(i.amount),0);
+  document.getElementById('totalIncome').textContent='$'+total.toLocaleString();
+  const pct=Math.min(100,Math.round(total/10000*100));
+  document.getElementById('goalPct').textContent=pct+'%';
+  document.getElementById('goalRemain').textContent=total>=10000?'🎉 Goal reached!':'$'+(10000-total).toLocaleString()+' remaining';
+  document.getElementById('goalBar').style.width=pct+'%';
+  if(growthLog.length>=2){const l=growthLog[growthLog.length-1].total,p=growthLog[growthLog.length-2].total,g=l-p;document.getElementById('goalTimeline').textContent=g>0&&l<10000?`~${Math.ceil((10000-l)/g)} month(s) at current growth`:l>=10000?'🎉 Already there!':'Log more months to project';}
+  const list=document.getElementById('incomeList');list.innerHTML='';
+  if(!incomeData.length){list.innerHTML='<div style="color:var(--muted);font-size:13px;padding:12px 0">No income sources yet.</div>';}
+  incomeData.forEach((inc,idx)=>{const color=CAT_COLORS[idx%CAT_COLORS.length],pct2=total?Math.round(Number(inc.amount)/total*100):0,row=document.createElement('div');row.className='income-source';row.innerHTML=`<div class="income-dot" style="background:${color}"></div><div class="income-name">${inc.name}<br><span style="font-size:11px;color:var(--muted)">${inc.cat||''} · ${pct2}%</span></div><div class="income-amount">$${Number(inc.amount).toLocaleString()}</div><button class="income-edit" onclick="openEditIncome(${idx})">✏️</button>`;list.appendChild(row);});
+  const chart=document.getElementById('incomeChart');chart.innerHTML='';
+  incomeData.forEach((inc,idx)=>{const color=CAT_COLORS[idx%CAT_COLORS.length],pct3=total?Number(inc.amount)/total*100:0,row=document.createElement('div');row.style.cssText='margin-bottom:10px';row.innerHTML=`<div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span style="color:${color}">${inc.name}</span><span style="color:var(--muted)">$${Number(inc.amount).toLocaleString()}</span></div><div class="progress-track"><div class="progress-fill" style="width:${pct3}%;background:${color}"></div></div>`;chart.appendChild(row);});
+  if(!incomeData.length) chart.innerHTML='<div style="color:var(--muted);font-size:13px">Add income sources to see breakdown.</div>';
+  const ge=document.getElementById('growthLog');
+  ge.innerHTML=growthLog.length?growthLog.slice(-6).reverse().map((g,i,arr)=>{const prev=arr[i+1],delta=prev?g.total-prev.total:0;return`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px"><span>${g.month}</span><span style="font-weight:600">$${g.total.toLocaleString()}</span><span style="color:${delta>0?'var(--accent2)':delta<0?'var(--accent3)':'var(--muted)'}">${prev?(delta>0?'+':'')+' $'+Math.abs(delta).toLocaleString():''}</span></div>`;}).join(''):'<div style="color:var(--muted);font-size:13px;padding:8px 0">No snapshots yet.</div>';
+  document.getElementById('cfIncome').textContent='$'+total.toLocaleString();
+  updateCashFlow();
+}
+
+function openAddIncome(){document.getElementById('addIncomeModal').classList.remove('hidden');}
+function openEditIncome(idx){document.getElementById('editIncomeIdx').value=idx;document.getElementById('editIncomeName').value=incomeData[idx].name;document.getElementById('editIncomeAmt').value=incomeData[idx].amount;document.getElementById('editIncomeModal').classList.remove('hidden');}
+function saveIncome(){const name=document.getElementById('incomeName').value.trim(),amount=Number(document.getElementById('incomeAmt').value),cat=document.getElementById('incomeCat').options[document.getElementById('incomeCat').selectedIndex].text;if(!name||!amount){alert('Fill in all fields.');return;}incomeData.push({name,amount,cat});save('bob_income',incomeData);closeModal('addIncomeModal');document.getElementById('incomeName').value='';document.getElementById('incomeAmt').value='';renderIncome();}
+function updateIncome(){const idx=Number(document.getElementById('editIncomeIdx').value);incomeData[idx].name=document.getElementById('editIncomeName').value;incomeData[idx].amount=Number(document.getElementById('editIncomeAmt').value);save('bob_income',incomeData);closeModal('editIncomeModal');renderIncome();}
+function deleteIncome(){const idx=Number(document.getElementById('editIncomeIdx').value);incomeData.splice(idx,1);save('bob_income',incomeData);closeModal('editIncomeModal');renderIncome();}
+function logThisMonth(){const total=incomeData.reduce((s,i)=>s+Number(i.amount),0),month=new Date().toLocaleString('en-US',{month:'long',year:'numeric'}),ex=growthLog.findIndex(g=>g.month===month);if(ex>=0)growthLog[ex].total=total;else growthLog.push({month,total});save('bob_growth',growthLog);renderIncome();}
+
+// ═══════════════════════════════════════════════════════
+// CASH FLOW
+// ═══════════════════════════════════════════════════════
+function updateCashFlow(){
+  const income=incomeData.reduce((s,i)=>s+Number(i.amount),0),expenses=expenseData.reduce((s,e)=>s+Number(e.amount),0),net=income-expenses,sr=income?Math.round(net/income*100):0;
+  document.getElementById('cfBalance').textContent='$'+Number(cashBalance).toLocaleString();
+  document.getElementById('cfExpenses').textContent='$'+expenses.toLocaleString();
+  document.getElementById('cfNet').textContent=(net>=0?'$':'-$')+Math.abs(net).toLocaleString();
+  document.getElementById('cfNet').style.color=net>=0?'var(--accent2)':'var(--accent3)';
+  document.getElementById('savingsRate').textContent=sr+'%';
+  document.getElementById('savingsBar').style.width=Math.max(0,Math.min(100,sr))+'%';
+  const tte=document.getElementById('timeToGoal');
+  if(!income)tte.innerHTML='<span style="color:var(--muted)">Add income sources to project.</span>';
+  else if(income>=10000)tte.innerHTML=`<span style="color:var(--accent2);font-size:18px;font-weight:700">🎉 Goal reached!</span>`;
+  else tte.innerHTML=`<div style="margin-bottom:8px"><span style="color:var(--accent4);font-size:20px;font-weight:700">$${(10000-income).toLocaleString()}</span> <span style="color:var(--muted)">more/mo to reach $10k</span></div><div style="color:var(--muted);font-size:12px;line-height:1.8">Current: <strong style="color:var(--text)">$${income.toLocaleString()}/mo</strong><br>Net monthly savings: <strong style="color:${net>=0?'var(--accent2)':'var(--accent3)'}">$${net.toLocaleString()}</strong></div>`;
+  const el=document.getElementById('expenseList');el.innerHTML='';
+  if(!expenseData.length){el.innerHTML='<div style="color:var(--muted);font-size:13px;padding:8px 0">No expenses logged yet.</div>';return;}
+  expenseData.forEach((exp,idx)=>{const row=document.createElement('div');row.className='cf-row';row.innerHTML=`<span>${exp.name}</span><span style="color:var(--muted);font-size:11px">${expenses?Math.round(Number(exp.amount)/expenses*100):0}%</span><span style="color:var(--accent3);font-weight:600">-$${Number(exp.amount).toLocaleString()}</span><button style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;margin-left:8px" onclick="deleteExpense(${idx})">✕</button>`;el.appendChild(row);});
+  const tot=document.createElement('div');tot.className='cf-row';tot.innerHTML=`<span>Total</span><span></span><span style="color:var(--accent3)">-$${expenses.toLocaleString()}</span>`;el.appendChild(tot);
+}
+function openCashEdit(){document.getElementById('cfBalanceInput').value=cashBalance;document.getElementById('cashEditModal').classList.remove('hidden');}
+function saveCashFlow(){cashBalance=Number(document.getElementById('cfBalanceInput').value);save('bob_cash',cashBalance);closeModal('cashEditModal');updateCashFlow();}
+function openAddExpense(){document.getElementById('addExpenseModal').classList.remove('hidden');}
+function saveExpense(){const name=document.getElementById('expenseName').value.trim(),amount=Number(document.getElementById('expenseAmt').value);if(!name||!amount){alert('Fill in all fields.');return;}expenseData.push({name,amount});save('bob_expenses',expenseData);closeModal('addExpenseModal');document.getElementById('expenseName').value='';document.getElementById('expenseAmt').value='';updateCashFlow();}
+function deleteExpense(idx){expenseData.splice(idx,1);save('bob_expenses',expenseData);updateCashFlow();}
+
+// ═══════════════════════════════════════════════════════
+// HEALTH
+// ═══════════════════════════════════════════════════════
+let healthData=load('bob_health',[]);
+function calcSleep(bed,wake){let b=timeToMin(bed),w=timeToMin(wake);if(w<=b)w+=24*60;return Math.round((w-b)/60*10)/10;}
+function renderHealth(){
+  const logs=healthData.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  const empty=document.getElementById('healthEmpty'),logEl=document.getElementById('healthLog');
+  if(!logs.length){logEl.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  const l7=logs.slice(0,7),avg=l7.length?(l7.reduce((s,l)=>s+calcSleep(l.bed,l.wake),0)/l7.length).toFixed(1):null;
+  const avgEl=document.getElementById('avgSleep');avgEl.textContent=avg?avg+'h':'—';
+  if(avg)avgEl.style.color=avg>=7&&avg<=9?'var(--accent2)':avg<6?'var(--accent3)':'var(--accent4)';
+  let streak=0;for(const l of logs){if(l.workout!=='no')streak++;else break;}
+  document.getElementById('workoutStreak').textContent=streak+' 🔥';
+  const cut=new Date();cut.setDate(cut.getDate()-30);
+  document.getElementById('milesRun').textContent=logs.filter(l=>new Date(l.date)>=cut).reduce((s,l)=>s+Number(l.miles||0),0).toFixed(1);
+  logEl.innerHTML=logs.slice(0,14).map(l=>{const sl=calcSleep(l.bed,l.wake),sb=sl>=7?'badge-green':sl<6?'badge-red':'badge-yellow',bh=parseInt(l.bed),bb=bh<1||bh>=23?'badge-green':bh<2?'badge-yellow':'badge-red',wl={yes:'✅ Full',gym:'🏋️ Gym',run:'🏃 Run',no:'❌ Rest'};return`<div class="log-row"><div>${l.date}</div><div><span class="badge ${sb}">${sl}h</span></div><div><span class="badge ${bb}">${fmt12(l.bed)}</span></div><div class="hm">${wl[l.workout]||l.workout}</div><div>${l.miles||0} mi</div></div>`;}).join('');
+}
+function openLogHealth(){document.getElementById('hDate').value=TODAY;document.getElementById('logHealthModal').classList.remove('hidden');}
+function saveHealth(){const date=document.getElementById('hDate').value,bed=document.getElementById('hBed').value,wake=document.getElementById('hWake').value,workout=document.getElementById('hWorkout').value,miles=document.getElementById('hMiles').value;if(!date){alert('Select a date.');return;}const ex=healthData.findIndex(h=>h.date===date);const entry={date,bed,wake,workout,miles};if(ex>=0)healthData[ex]=entry;else healthData.push(entry);save('bob_health',healthData);closeModal('logHealthModal');renderHealth();}
+
+// ═══════════════════════════════════════════════════════
+// WHOOP CSV IMPORT
+// ═══════════════════════════════════════════════════════
+let whoopData = load('bob_whoop', []);
+
+function importWhoopCSV(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const lines = ev.target.result.split('\n').filter(l => l.trim());
+      const headers = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/[^a-z0-9_]/g,'_'));
+      const rows = lines.slice(1).map(line => {
+        const vals = line.split(',');
+        const obj = {};
+        headers.forEach((h, i) => obj[h] = (vals[i] || '').trim().replace(/^"|"$/g,''));
+        return obj;
+      }).filter(r => r[headers[0]]);
+
+      // Map common WHOOP CSV column names (they vary by export version)
+      whoopData = rows.map(r => ({
+        date: r.cycle_start_time || r.date || r.start || Object.values(r)[0] || '',
+        recovery: Number(r.recovery_score || r.recovery || 0),
+        hrv: Number(r.heart_rate_variability_rmssd__ms_ || r.hrv || r.heart_rate_variability || 0),
+        rhr: Number(r.resting_heart_rate__bpm_ || r.rhr || r.resting_heart_rate || 0),
+        strain: Number(r.day_strain || r.strain || 0),
+        sleep_score: Number(r.sleep_performance_ || r.sleep_score || r.sleep_performance || 0),
+        calories: Number(r.kilojoules || r.calories || 0),
+      })).filter(r => r.date).slice(0, 90);
+
+      save('bob_whoop', whoopData);
+      renderWhoop();
+      e.target.value = '';
+    } catch(err) {
+      alert('Could not parse CSV. Make sure you export from WHOOP app → Profile → Export Data → physiological_cycles.csv');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function renderWhoop() {
+  if (!whoopData.length) return;
+  const latest = whoopData[0];
+  const avg7 = (field) => {
+    const vals = whoopData.slice(0,7).map(r=>r[field]).filter(v=>v>0);
+    return vals.length ? (vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(1) : '—';
+  };
+
+  // Recovery ring color
+  const rec = latest.recovery;
+  const recColor = rec >= 67 ? '#00d4aa' : rec >= 34 ? '#ffd166' : '#ff6b6b';
+
+  document.getElementById('whoopLatestData').innerHTML = `
+    <div style="display:grid;grid-template-columns:130px 1fr;gap:20px;align-items:center">
+      <div class="whoop-ring">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 100 100" width="110" height="110">
+            <circle cx="50" cy="50" r="42" fill="none" stroke="var(--surface2)" stroke-width="10"/>
+            <circle cx="50" cy="50" r="42" fill="none" stroke="${recColor}" stroke-width="10"
+              stroke-dasharray="${2*Math.PI*42}" stroke-dashoffset="${2*Math.PI*42*(1-rec/100)}"
+              stroke-linecap="round"/>
+          </svg>
+          <div class="ring-center"><div class="ring-val" style="color:${recColor}">${rec||'—'}%</div><div class="ring-lbl">Recovery</div></div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="whoop-stat"><div class="whoop-stat-val" style="color:#6c63ff">${latest.hrv||'—'}<span style="font-size:12px;color:var(--muted)">ms</span></div><div class="whoop-stat-lbl">HRV</div></div>
+        <div class="whoop-stat"><div class="whoop-stat-val" style="color:#ff6b6b">${latest.rhr||'—'}<span style="font-size:12px;color:var(--muted)">bpm</span></div><div class="whoop-stat-lbl">Resting HR</div></div>
+        <div class="whoop-stat"><div class="whoop-stat-val" style="color:#ffd166">${latest.strain||'—'}</div><div class="whoop-stat-lbl">Day Strain</div></div>
+        <div class="whoop-stat"><div class="whoop-stat-val" style="color:#00d4aa">${latest.sleep_score||'—'}<span style="font-size:12px;color:var(--muted)">%</span></div><div class="whoop-stat-lbl">Sleep Score</div></div>
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-top:12px">Latest entry: ${latest.date?.slice(0,10)||'—'} · <button class="btn btn-sm btn-outline" onclick="document.getElementById('whoopFile').click()">Re-import CSV</button></div>`;
+
+  // 7-day averages
+  const sg = document.getElementById('whoopStats');
+  sg.style.display = 'grid';
+  sg.innerHTML = [
+    {val: avg7('recovery')+'%', lbl:'7d Avg Recovery', color:'var(--accent2)'},
+    {val: avg7('hrv')+' ms',    lbl:'7d Avg HRV',      color:'var(--accent)'},
+    {val: avg7('rhr')+' bpm',   lbl:'7d Avg RHR',      color:'var(--accent3)'},
+    {val: avg7('strain'),       lbl:'7d Avg Strain',    color:'var(--accent4)'},
+    {val: avg7('sleep_score')+'%',lbl:'7d Sleep Score', color:'var(--accent2)'},
+  ].map(s=>`<div class="whoop-stat"><div class="whoop-stat-val" style="color:${s.color}">${s.val}</div><div class="whoop-stat-lbl">${s.lbl}</div></div>`).join('');
+
+  // History
+  document.getElementById('whoopHistoryCard').style.display = 'block';
+  document.getElementById('whoopHistory').innerHTML = `
+    <div style="display:grid;grid-template-columns:100px repeat(5,1fr);gap:6px;font-size:11px;color:var(--muted);text-transform:uppercase;padding-bottom:8px;border-bottom:1px solid var(--border)">
+      <div>Date</div><div>Recovery</div><div>HRV</div><div>RHR</div><div>Strain</div><div>Sleep</div>
+    </div>` +
+    whoopData.slice(0,14).map(r=>{
+      const rc=r.recovery>=67?'var(--accent2)':r.recovery>=34?'var(--accent4)':'var(--accent3)';
+      return `<div style="display:grid;grid-template-columns:100px repeat(5,1fr);gap:6px;font-size:12px;padding:8px 0;border-bottom:1px solid var(--border)">
+        <div>${r.date?.slice(0,10)||'—'}</div>
+        <div style="color:${rc};font-weight:600">${r.recovery||'—'}%</div>
+        <div>${r.hrv||'—'} ms</div><div>${r.rhr||'—'}</div>
+        <div>${r.strain||'—'}</div><div>${r.sleep_score||'—'}%</div>
+      </div>`;
+    }).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// NUTRITION
+// ═══════════════════════════════════════════════════════
+let nutData = load('bob_nut', {}); // {date: [{name,cal,prot,carb,fat}]}
+let nutGoals = load('bob_nut_goals', {cal:2500,prot:180,carb:250,fat:80});
+
+function saveNutGoals(){
+  nutGoals={cal:Number(document.getElementById('goalCal').value),prot:Number(document.getElementById('goalPro').value),carb:Number(document.getElementById('goalCarb').value),fat:Number(document.getElementById('goalFat').value)};
+  save('bob_nut_goals',nutGoals);renderNutrition();
+}
+
+function renderNutrition(){
+  const date=document.getElementById('nutDate').value;
+  const foods=nutData[date]||[];
+  const totals={cal:0,prot:0,carb:0,fat:0};
+  foods.forEach(f=>{totals.cal+=Number(f.cal||0);totals.prot+=Number(f.prot||0);totals.carb+=Number(f.carb||0);totals.fat+=Number(f.fat||0);});
+
+  document.getElementById('nutCals').textContent=Math.round(totals.cal);
+  document.getElementById('nutProt').textContent=totals.prot.toFixed(0)+'g';
+  document.getElementById('nutCarbs').textContent=totals.carb.toFixed(0)+'g';
+  document.getElementById('nutFat').textContent=totals.fat.toFixed(0)+'g';
+  document.getElementById('nutCalsGoal').textContent=`/ ${nutGoals.cal.toLocaleString()} goal`;
+
+  const pct=(v,g)=>Math.min(100,g?Math.round(v/g*100):0);
+  document.getElementById('mb-cals').textContent=`${Math.round(totals.cal)} / ${nutGoals.cal} kcal`;
+  document.getElementById('mb-prot').textContent=`${totals.prot.toFixed(0)} / ${nutGoals.prot}g`;
+  document.getElementById('mb-carbs').textContent=`${totals.carb.toFixed(0)} / ${nutGoals.carb}g`;
+  document.getElementById('mb-fat').textContent=`${totals.fat.toFixed(0)} / ${nutGoals.fat}g`;
+  document.getElementById('pb-cals').style.width=pct(totals.cal,nutGoals.cal)+'%';
+  document.getElementById('pb-prot').style.width=pct(totals.prot,nutGoals.prot)+'%';
+  document.getElementById('pb-carbs').style.width=pct(totals.carb,nutGoals.carb)+'%';
+  document.getElementById('pb-fat').style.width=pct(totals.fat,nutGoals.fat)+'%';
+
+  // Food list
+  document.getElementById('goalCal').value=nutGoals.cal;
+  document.getElementById('goalPro').value=nutGoals.prot;
+  document.getElementById('goalCarb').value=nutGoals.carb;
+  document.getElementById('goalFat').value=nutGoals.fat;
+
+  const fl=document.getElementById('foodList'),fe=document.getElementById('foodEmpty');
+  if(!foods.length){fl.innerHTML='';fe.style.display='block';}
+  else{fe.style.display='none';fl.innerHTML=foods.map((f,i)=>`<div class="food-row"><div><div style="font-size:13px">${f.name}</div><div style="font-size:11px;color:var(--muted)">P:${f.prot||0}g · C:${f.carb||0}g · F:${f.fat||0}g</div></div><div class="food-cal">${f.cal} kcal</div><button class="food-del" onclick="deleteFood('${date}',${i})">✕</button></div>`).join('');}
+
+  // 7-day calorie chart
+  const chart=document.getElementById('calChart');chart.innerHTML='';
+  const last7=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);last7.push(d.toISOString().split('T')[0]);}
+  const maxCal=Math.max(nutGoals.cal,...last7.map(d=>(nutData[d]||[]).reduce((s,f)=>s+Number(f.cal||0),0)))||nutGoals.cal;
+  last7.forEach(d=>{const dayFoods=nutData[d]||[],cal=dayFoods.reduce((s,f)=>s+Number(f.cal||0),0),h=cal?Math.max(8,Math.round(cal/maxCal*88)):4;const col=cal>=nutGoals.cal*0.9?'var(--accent2)':cal>0?'var(--accent4)':'var(--border)';const bar=document.createElement('div');bar.style.cssText=`flex:1;display:flex;flex-direction:column;align-items:center;gap:4px`;bar.innerHTML=`<div style="font-size:10px;color:var(--muted)">${cal||''}</div><div style="height:${h}px;width:100%;background:${col};border-radius:4px 4px 0 0"></div><div style="font-size:9px;color:var(--muted)">${d.slice(5)}</div>`;chart.appendChild(bar);});
+}
+
+function openAddFood(){document.getElementById('addFoodModal').classList.remove('hidden');}
+function saveFood(){const date=document.getElementById('nutDate').value,name=document.getElementById('foodName').value.trim(),cal=document.getElementById('foodCal').value,prot=document.getElementById('foodProt').value,carb=document.getElementById('foodCarb').value,fat=document.getElementById('foodFat').value;if(!name||!cal){alert('Name and calories required.');return;}if(!nutData[date])nutData[date]=[];nutData[date].push({name,cal:Number(cal),prot:Number(prot)||0,carb:Number(carb)||0,fat:Number(fat)||0});save('bob_nut',nutData);closeModal('addFoodModal');['foodName','foodCal','foodProt','foodCarb','foodFat'].forEach(id=>document.getElementById(id).value='');renderNutrition();}
+function deleteFood(date,idx){nutData[date].splice(idx,1);save('bob_nut',nutData);renderNutrition();}
+
+// ═══════════════════════════════════════════════════════
+// SCREEN TIME
+// ═══════════════════════════════════════════════════════
+let stData = load('bob_st', {}); // {date: {social,work,entertain,other}}
+const ST_CATS = [{key:'work',label:'Work / Productive',color:'var(--accent2)'},{key:'social',label:'Social Media',color:'var(--accent3)'},{key:'entertain',label:'Entertainment',color:'var(--accent4)'},{key:'other',label:'Other',color:'var(--muted)'}];
+
+function renderScreenTime(){
+  const date=document.getElementById('stDate').value,entry=stData[date];
+  const today=entry?Object.values(entry).reduce((s,v)=>s+Number(v||0),0):null;
+  document.getElementById('stTotal').textContent=today!==null?today.toFixed(1)+'h':'—';
+
+  // 7-day avg
+  const last7=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);last7.push(d.toISOString().split('T')[0]);}
+  const totals7=last7.map(d=>stData[d]?Object.values(stData[d]).reduce((s,v)=>s+Number(v||0),0):null).filter(v=>v!==null);
+  const avg7=totals7.length?(totals7.reduce((a,b)=>a+b,0)/totals7.length).toFixed(1)+'h':'—';
+  document.getElementById('stAvg').textContent=avg7;
+
+  // Productive %
+  if(entry&&today){const prod=Number(entry.work||0),pct=Math.round(prod/today*100);document.getElementById('stProd').textContent=pct+'%';}else document.getElementById('stProd').textContent='—';
+
+  // Breakdown for selected day
+  const bd=document.getElementById('stBreakdown');
+  if(!entry){bd.innerHTML='<div style="color:var(--muted);font-size:13px;padding:12px 0">No data logged for this day.</div>';}
+  else{const max=Math.max(...ST_CATS.map(c=>Number(entry[c.key]||0)))||1;bd.innerHTML=ST_CATS.map(c=>{const hrs=Number(entry[c.key]||0);return`<div class="st-row"><div class="st-app" style="color:${c.color}">${c.label}</div><div class="st-bar"><div class="st-fill" style="width:${hrs/max*100}%;background:${c.color}"></div></div><div class="st-hrs">${hrs}h</div></div>`;}).join('');}
+
+  // 7-day chart
+  const chart=document.getElementById('stChart');chart.innerHTML='';
+  const maxT=Math.max(...last7.map(d=>stData[d]?Object.values(stData[d]).reduce((s,v)=>s+Number(v||0),0):0),1);
+  last7.forEach(d=>{const t=stData[d]?Object.values(stData[d]).reduce((s,v)=>s+Number(v||0),0):0,h=t?Math.max(8,Math.round(t/maxT*88)):4,col=t>8?'var(--accent3)':t>4?'var(--accent4)':'var(--accent2)';const bar=document.createElement('div');bar.style.cssText='flex:1;display:flex;flex-direction:column;align-items:center;gap:4px';bar.innerHTML=`<div style="font-size:10px;color:var(--muted)">${t||''}</div><div style="height:${h}px;width:100%;background:${t?col:'var(--border)'};border-radius:4px 4px 0 0"></div><div style="font-size:9px;color:var(--muted)">${d.slice(5)}</div>`;chart.appendChild(bar);});
+
+  // History
+  const hist=document.getElementById('stHistory'),sempty=document.getElementById('stEmpty');
+  const entries=Object.entries(stData).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,14);
+  if(!entries.length){hist.innerHTML='';sempty.style.display='block';}
+  else{sempty.style.display='none';hist.innerHTML=entries.map(([d,e])=>{const t=Object.values(e).reduce((s,v)=>s+Number(v||0),0);const prod=Number(e.work||0),pp=t?Math.round(prod/t*100):0;return`<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px"><span style="color:var(--muted)">${d}</span><span>Total: <strong>${t}h</strong></span><span style="color:var(--accent2)">${pp}% productive</span><button style="background:none;border:none;color:var(--muted);cursor:pointer" onclick="deleteSTEntry('${d}')">✕</button></div>`;}).join('');}
+}
+
+function openLogST(){document.getElementById('logSTModal').classList.remove('hidden');['stSocial','stWork','stEntertain','stOther'].forEach(id=>document.getElementById(id).value='');}
+function saveScreenTime(){const date=document.getElementById('stDate').value;stData[date]={social:Number(document.getElementById('stSocial').value)||0,work:Number(document.getElementById('stWork').value)||0,entertain:Number(document.getElementById('stEntertain').value)||0,other:Number(document.getElementById('stOther').value)||0};save('bob_st',stData);closeModal('logSTModal');renderScreenTime();}
+function deleteSTEntry(date){delete stData[date];save('bob_st',stData);renderScreenTime();}
+
+// ═══════════════════════════════════════════════════════
+// MODALS
+// ═══════════════════════════════════════════════════════
+function closeModal(id){document.getElementById(id).classList.add('hidden');}
+document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.add('hidden');}));
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+function initAll(){
+  initDate();initDayTabs();renderTimeline();renderIncome();updateCashFlow();renderHealth();renderStudy();
+  if(whoopData.length)renderWhoop();
+  renderNutrition();renderScreenTime();
+
+  // Seed default schedule if empty
+  if(!Object.keys(schedule).length){
+    schedule={
+      Monday:[{type:'sleep',start:'00:00',end:'07:30',label:''},{type:'gym',start:'08:00',end:'09:30',label:'Gym + 2mi run'},{type:'project',start:'10:00',end:'12:00',label:'Financial/RE Project'},{type:'free',start:'12:00',end:'13:00',label:'Lunch'},{type:'trading',start:'13:00',end:'14:30',label:'Trading Study'},{type:'realestate',start:'15:00',end:'16:30',label:'TX RE Course'},{type:'side',start:'17:00',end:'19:00',label:'Side Income Work'},{type:'free',start:'19:00',end:'23:00',label:'Dinner / Chill'}],
+      Tuesday:[{type:'sleep',start:'00:00',end:'07:30',label:''},{type:'gym',start:'08:00',end:'09:30',label:'Gym + 2mi run'},{type:'project',start:'10:00',end:'12:00',label:'Financial/RE Project'},{type:'free',start:'12:00',end:'13:00',label:'Lunch'},{type:'trading',start:'13:00',end:'14:30',label:'Trading Study'},{type:'realestate',start:'15:00',end:'16:30',label:'TX RE Course'},{type:'side',start:'17:00',end:'19:00',label:'Side Income Work'},{type:'free',start:'19:00',end:'23:00',label:'Dinner / Chill'}],
+      Wednesday:[{type:'sleep',start:'00:00',end:'07:30',label:''},{type:'gym',start:'08:00',end:'09:30',label:'Gym + 2mi run'},{type:'project',start:'10:00',end:'12:00',label:'Financial/RE Project'},{type:'free',start:'12:00',end:'13:00',label:'Lunch'},{type:'trading',start:'13:00',end:'14:30',label:'Trading Study'},{type:'realestate',start:'15:00',end:'16:30',label:'TX RE Course — update work sched!'},{type:'side',start:'17:00',end:'19:00',label:'Side Income Work'},{type:'free',start:'19:00',end:'23:00',label:'Dinner / Chill'}],
+      Thursday:[{type:'sleep',start:'00:00',end:'07:30',label:''},{type:'gym',start:'08:00',end:'09:30',label:'Gym + 2mi run'},{type:'project',start:'10:00',end:'12:00',label:'Financial/RE Project'},{type:'free',start:'12:00',end:'13:00',label:'Lunch'},{type:'trading',start:'13:00',end:'14:30',label:'Trading Study'},{type:'realestate',start:'15:00',end:'16:30',label:'TX RE Course'},{type:'side',start:'17:00',end:'19:00',label:'Side Income Work'},{type:'free',start:'19:00',end:'23:00',label:'Dinner / Chill'}],
+      Friday:[{type:'sleep',start:'00:00',end:'07:30',label:''},{type:'gym',start:'08:00',end:'09:30',label:'Gym + 2mi run'},{type:'project',start:'10:00',end:'12:00',label:'Financial/RE Project'},{type:'free',start:'12:00',end:'13:00',label:'Lunch'},{type:'trading',start:'13:00',end:'14:30',label:'Trading Study'},{type:'side',start:'14:00',end:'16:00',label:'Side Income Work'},{type:'social',start:'19:00',end:'22:00',label:'Friends 🎉'}],
+      Saturday:[{type:'sleep',start:'00:00',end:'08:00',label:''},{type:'gym',start:'09:00',end:'10:30',label:'Gym + 2mi run'},{type:'project',start:'11:00',end:'13:00',label:'Project / Side Income'},{type:'free',start:'13:00',end:'19:00',label:'Free / errands'},{type:'social',start:'19:00',end:'22:00',label:'Friends 🎉'}],
+      Sunday:[{type:'sleep',start:'00:00',end:'08:00',label:''},{type:'free',start:'09:00',end:'11:00',label:'Recovery / meal prep'},{type:'project',start:'11:00',end:'13:00',label:'Project work'},{type:'realestate',start:'14:00',end:'16:00',label:'TX RE Course'},{type:'free',start:'16:00',end:'23:00',label:'Rest & plan week'}],
+    };
+    save('bob_schedule',schedule);renderTimeline();
+  }
+}
+
+initPin();
+
+// ═══════════════════════════════════════════════════════
+// STUDY XP
+// ═══════════════════════════════════════════════════════
+let studyData = load('blc_study', { re: [], tr: [] });
+
+const RE_TOTAL = 180;
+const TR_LEVELS = [
+  {min:0,   max:50,  lvl:1, rank:'BEGINNER'},
+  {min:50,  max:150, lvl:2, rank:'APPRENTICE'},
+  {min:150, max:300, lvl:3, rank:'INTERMEDIATE'},
+  {min:300, max:500, lvl:4, rank:'ADVANCED'},
+  {min:500, max:1000,lvl:5, rank:'EXPERT'},
+  {min:1000,max:9999,lvl:6, rank:'MASTER'},
+];
+const RE_LEVELS = [
+  {min:0,   max:30,  lvl:1, rank:'NOVICE'},
+  {min:30,  max:60,  lvl:2, rank:'STUDENT'},
+  {min:60,  max:100, lvl:3, rank:'LEARNER'},
+  {min:100, max:140, lvl:4, rank:'CANDIDATE'},
+  {min:140, max:180, lvl:5, rank:'ALMOST'},
+  {min:180, max:999, lvl:6, rank:'LICENSED ✓'},
+];
+
+const ACHIEVEMENTS = [
+  { id:'re_start',   icon:'🏠', name:'First Step',       desc:'Log your first RE study session',        check: (d) => d.re.length >= 1 },
+  { id:'re_10',      icon:'📖', name:'Getting Serious',   desc:'Complete 10 hours of RE study',          check: (d) => totalHours(d.re) >= 10 },
+  { id:'re_50',      icon:'🎯', name:'Halfway There',     desc:'Complete 50 hours of RE study',          check: (d) => totalHours(d.re) >= 50 },
+  { id:'re_100',     icon:'⚡', name:'Century Mark',      desc:'Complete 100 hours of RE study',         check: (d) => totalHours(d.re) >= 100 },
+  { id:'re_done',    icon:'🏆', name:'LICENSED',          desc:'Complete all 180 hours!',                check: (d) => totalHours(d.re) >= 180 },
+  { id:'tr_start',   icon:'📈', name:'Market Watcher',    desc:'Log your first trading study session',   check: (d) => d.tr.length >= 1 },
+  { id:'tr_50',      icon:'💹', name:'Chart Reader',      desc:'Complete 50 hours of trading study',     check: (d) => totalHours(d.tr) >= 50 },
+  { id:'tr_150',     icon:'🧠', name:'Technical Analyst', desc:'Complete 150 hours of trading study',    check: (d) => totalHours(d.tr) >= 150 },
+  { id:'tr_300',     icon:'💰', name:'Pro Trader',        desc:'Complete 300 hours of trading study',    check: (d) => totalHours(d.tr) >= 300 },
+  { id:'grinder',    icon:'🔥', name:'The Grind',         desc:'Study both RE and Trading in same day',  check: (d) => { const reDates=new Set(d.re.map(s=>s.date)); return d.tr.some(s=>reDates.has(s.date)); } },
+  { id:'streak7',    icon:'⚡', name:'Week Warrior',      desc:'7-day study streak (any subject)',       check: (d) => calcCombinedStreak(d) >= 7 },
+];
+
+function totalHours(arr) { return arr.reduce((s,x)=>s+Number(x.hours||0),0); }
+
+function calcStreak(arr) {
+  if(!arr.length) return 0;
+  const dates = [...new Set(arr.map(s=>s.date))].sort().reverse();
+  let streak=0, cur=new Date();
+  for(const d of dates) {
+    const diff=Math.round((cur-new Date(d))/(1000*86400));
+    if(diff<=1){streak++;cur=new Date(d);}else break;
+  }
+  return streak;
+}
+function calcCombinedStreak(d) {
+  const all=[...d.re,...d.tr];
+  return calcStreak(all);
+}
+
+function getLevelInfo(hours, levels) {
+  for(let i=levels.length-1;i>=0;i--) { if(hours>=levels[i].min) return levels[i]; }
+  return levels[0];
+}
+
+function renderStudy() {
+  const re = studyData.re, tr = studyData.tr;
+  const reH = totalHours(re), trH = totalHours(tr);
+
+  // RE
+  const rePct = Math.min(100, Math.round(reH/RE_TOTAL*100));
+  const reLvl = getLevelInfo(reH, RE_LEVELS);
+  document.getElementById('re-hours').textContent = reH.toFixed(1);
+  document.getElementById('re-pct').textContent = rePct+'%';
+  document.getElementById('re-bar').style.width = rePct+'%';
+  document.getElementById('re-bar-txt').textContent = rePct >= 8 ? rePct+'%' : '';
+  document.getElementById('re-remaining').textContent = Math.max(0,RE_TOTAL-reH).toFixed(1)+'h';
+  document.getElementById('re-streak').textContent = calcStreak(re)+'🔥';
+  document.getElementById('re-sessions').textContent = re.length;
+  document.getElementById('re-level').textContent = 'LVL '+reLvl.lvl;
+  document.getElementById('re-rank').textContent = reLvl.rank;
+
+  // TR
+  const trLvl = getLevelInfo(trH, TR_LEVELS);
+  const trNext = TR_LEVELS.find(l=>l.lvl===trLvl.lvl+1);
+  const trPct = trNext ? Math.min(100,Math.round((trH-trLvl.min)/(trNext.min-trLvl.min)*100)) : 100;
+  document.getElementById('tr-hours').textContent = trH.toFixed(1);
+  document.getElementById('tr-bar').style.width = Math.min(100,Math.round(trH/500*100))+'%';
+  document.getElementById('tr-bar-txt').textContent = trPct >= 8 ? trPct+'%' : '';
+  document.getElementById('tr-total').textContent = trH.toFixed(1)+'h';
+  document.getElementById('tr-streak').textContent = calcStreak(tr)+'🔥';
+  document.getElementById('tr-sessions').textContent = tr.length;
+  document.getElementById('tr-level').textContent = 'LVL '+trLvl.lvl;
+  document.getElementById('tr-rank').textContent = trLvl.rank;
+  document.getElementById('tr-next-lbl').textContent = trNext ? trNext.min+'h' : 'MAX';
+
+  // Logs
+  renderStudyLog('re', re);
+  renderStudyLog('tr', tr);
+  renderAchievements();
+}
+
+function renderStudyLog(type, arr) {
+  const el = document.getElementById(type+'-log');
+  const last = arr.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6);
+  const color = type==='re'?'#00ff41':'#ccff00';
+  if(!last.length){el.innerHTML=`<div style="color:var(--muted);font-size:12px;text-align:center;padding:8px">No sessions logged yet. Start the timer or add manually.</div>`;return;}
+  el.innerHTML='<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;padding-bottom:6px;border-bottom:1px solid #1c3c1c;margin-bottom:4px;font-family:Orbitron,monospace">Recent Sessions</div>'
+    +last.map((s,i)=>`<div class="xp-log-row">
+      <span style="color:var(--muted)">${s.date}</span>
+      <span style="color:${color};font-family:'Orbitron',monospace;font-weight:700">+${s.hours}h</span>
+      <span style="color:var(--muted);font-size:11px">${s.note||'—'}</span>
+      <button style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px" onclick="deleteStudy('${type}',${arr.length-1-i+last.length-last.length},'${s.date}',${s.hours})">✕</button>
+    </div>`).join('');
+}
+
+function deleteStudy(type, idx, date, hours) {
+  const arr = studyData[type];
+  const i = arr.findIndex(s=>s.date===date && Number(s.hours)===Number(hours));
+  if(i>=0){arr.splice(i,1);save('blc_study',studyData);renderStudy();}
+}
+
+function renderAchievements() {
+  const el = document.getElementById('achievementsList');
+  el.innerHTML = ACHIEVEMENTS.map(a => {
+    const unlocked = a.check(studyData);
+    return `<div class="achievement ${unlocked?'unlocked':'locked'}">
+      <div class="achievement-icon">${a.icon}</div>
+      <div class="achievement-info">
+        <div class="achievement-name">${a.name} ${unlocked?'<span style="color:#00ff41;font-size:10px">✓ UNLOCKED</span>':''}</div>
+        <div class="achievement-desc">${a.desc}</div>
+      </div>
+      ${unlocked?`<div style="font-size:18px">🏆</div>`:`<div style="font-size:18px;opacity:.3">🔒</div>`}
+    </div>`;
+  }).join('');
+}
+
+// Live timers
+let timers = { re: { running:false, start:null, elapsed:0, interval:null }, tr: { running:false, start:null, elapsed:0, interval:null } };
+
+function toggleTimer(type) {
+  const t = timers[type];
+  const btn = document.getElementById(type+'-timer-btn');
+  const color = type==='re'?'#00ff41':'#ccff00';
+  if(!t.running) {
+    t.start = Date.now() - t.elapsed;
+    t.running = true;
+    btn.textContent = '⏹ STOP';
+    btn.style.background = '#ff3333'; btn.style.color = '#fff'; btn.style.boxShadow = '0 0 12px rgba(255,51,51,.5)';
+    t.interval = setInterval(() => {
+      t.elapsed = Date.now() - t.start;
+      document.getElementById(type+'-timer').textContent = fmtTimer(t.elapsed);
+    }, 1000);
+  } else {
+    clearInterval(t.interval);
+    t.running = false;
+    const hrs = Math.round(t.elapsed/36000)/100;
+    if(hrs >= 0.08) {
+      studyData[type].push({ date: TODAY, hours: hrs.toFixed(2), note: 'Timer session' });
+      save('blc_study', studyData);
+      renderStudy();
+    }
+    t.elapsed = 0;
+    document.getElementById(type+'-timer').textContent = '00:00:00';
+    btn.textContent = '▶ START';
+    btn.style.background = color; btn.style.color = '#000'; btn.style.boxShadow = `0 0 12px rgba(${type==='re'?'0,255,65':'204,255,0'},.4)`;
+  }
+}
+
+function fmtTimer(ms) {
+  const s=Math.floor(ms/1000),m=Math.floor(s/60),h=Math.floor(m/60);
+  return `${String(h).padStart(2,'0')}:${String(m%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+}
+
+function openLogStudy(type) {
+  document.getElementById('studyType').value = type;
+  document.getElementById('studyModalTitle').textContent = type==='re'?'LOG RE STUDY':'LOG TRADING STUDY';
+  document.getElementById('studyDate').value = TODAY;
+  document.getElementById('studyHours').value = '';
+  document.getElementById('studyNote').value = '';
+  document.getElementById('logStudyModal').classList.remove('hidden');
+}
+
+function saveStudySession() {
+  const type = document.getElementById('studyType').value;
+  const date = document.getElementById('studyDate').value;
+  const hours = Number(document.getElementById('studyHours').value);
+  const note = document.getElementById('studyNote').value.trim();
+  if(!date||!hours){alert('Date and hours required.');return;}
+  studyData[type].push({ date, hours, note });
+  save('blc_study', studyData);
+  closeModal('logStudyModal');
+  renderStudy();
+}
+
+</script>
+
+<!-- Log Study Session -->
+<div class="modal-overlay hidden" id="logStudyModal">
+  <div class="modal" style="border-color:#00ff41;box-shadow:0 0 20px rgba(0,255,65,.2)">
+    <h3 style="font-family:'Orbitron',monospace;color:#00ff41" id="studyModalTitle">LOG SESSION</h3>
+    <input type="hidden" id="studyType">
+    <label>Date</label><input type="date" id="studyDate">
+    <label>Hours Studied</label><input type="number" id="studyHours" placeholder="e.g. 1.5" min="0.25" step="0.25">
+    <label>Topic / Notes (optional)</label><input type="text" id="studyNote" placeholder="e.g. Chapter 5, Options Greeks...">
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('logStudyModal')">Cancel</button>
+      <button class="btn" style="background:#00ff41;color:#000;font-family:'Orbitron',monospace" onclick="saveStudySession()">+ LOG XP</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
